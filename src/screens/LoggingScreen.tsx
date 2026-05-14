@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
 import { View, Text, ScrollView, Pressable, StyleSheet, TextInput, Dimensions } from 'react-native';
-import { Droplets, Pill, Utensils, Footprints, CheckCircle2, Zap, Clock, ChevronRight, Flame } from 'lucide-react-native';
+import { Droplets, Pill, Utensils, Footprints, CheckCircle2, Zap, Clock, ChevronLeft, Flame } from 'lucide-react-native';
 import { useTheme } from '../contexts/ThemeContext';
+import { useData } from '../contexts/DataContext';
 import { Card, CardContent } from '../components/ui/Card';
-import { Button } from '../components/ui/Button';
 import { Radius, Shadow } from '../constants/theme';
 
 type LogType = 'glucose' | 'medication' | 'meal' | 'activity';
@@ -18,116 +18,209 @@ const glucoseSugg = [
   { value: '120', label: 'Good', time: '2h after meal' },
   { value: '140', label: 'Slightly high', time: 'Before bed' },
 ];
-const meals = [
-  { name: 'Oatmeal with berries', carbs: 45, recent: true },
-  { name: 'Grilled chicken salad', carbs: 15, recent: true },
-  { name: 'Greek yogurt', carbs: 12, recent: false },
-  { name: 'Whole grain toast', carbs: 25, recent: false },
+const mealOptions = [
+  { name: 'Oatmeal with berries', carbs: 45 },
+  { name: 'Grilled chicken salad', carbs: 15 },
+  { name: 'Greek yogurt', carbs: 12 },
+  { name: 'Whole grain toast', carbs: 25 },
+  { name: 'Rice with vegetables', carbs: 55 },
+  { name: 'Soup & bread', carbs: 35 },
+];
+const medOptions = [
+  { name: 'Metformin', dose: '500mg' },
+  { name: 'Metformin', dose: '1000mg' },
+  { name: 'Insulin (Rapid)', dose: '10 units' },
+  { name: 'Insulin (Long)', dose: '20 units' },
+  { name: 'Glipizide', dose: '5mg' },
+];
+const activityOptions = [
+  { name: 'Walking', duration: 10 },
+  { name: 'Walking', duration: 30 },
+  { name: 'Jogging', duration: 20 },
+  { name: 'Yoga', duration: 15 },
+  { name: 'Cycling', duration: 30 },
+  { name: 'Stretching', duration: 10 },
 ];
 const timings = ['Fasting', 'Before meal', 'After meal', 'Before bed'];
 
 export default function LoggingScreen() {
   const { colors, isDark } = useTheme();
+  const { data, addGlucoseLog, addMedLog, addMealLog, addActivityLog, getLogsForDate } = useData();
   const [activeLog, setActiveLog] = useState<LogType | null>(null);
   const [glucoseVal, setGlucoseVal] = useState('');
   const [timing, setTiming] = useState<string | null>(null);
+  const [customMeal, setCustomMeal] = useState('');
+  const [customCarbs, setCustomCarbs] = useState('');
+  const [customMedName, setCustomMedName] = useState('');
+  const [customMedDose, setCustomMedDose] = useState('');
+  const [customActivity, setCustomActivity] = useState('');
+  const [customDuration, setCustomDuration] = useState('');
   const [logged, setLogged] = useState(false);
   const [earnedXP, setEarnedXP] = useState(0);
 
-  const doLog = (xp: number) => { setLogged(true); setEarnedXP(xp); setTimeout(() => { setLogged(false); setGlucoseVal(''); setTiming(null); setActiveLog(null); }, 2000); };
+  const todayStr = new Date().toISOString().slice(0, 10);
+  const todayLogs = getLogsForDate(todayStr);
 
-  if (logged) {
-    return (
-      <View style={[s.center, { backgroundColor: colors.background }]}>
-        <View style={s.successIco}><CheckCircle2 size={40} color="#FFF" /></View>
-        <Text style={[s.t24, { color: colors.foreground, marginTop: 16 }]}>Logged!</Text>
-        <View style={[s.xpBig, { backgroundColor: colors.accent + '30' }]}><Zap size={20} color={colors.accent} /><Text style={[s.t18b, { color: colors.accent }]}>+{earnedXP} XP</Text></View>
-        <View style={s.streakRow}><Flame size={16} color={colors.accent} /><Text style={{ color: colors.mutedForeground, fontSize: 14 }}>12 day streak maintained!</Text></View>
-      </View>
-    );
-  }
+  const showSuccess = (xp: number) => { setLogged(true); setEarnedXP(xp); setTimeout(() => { setLogged(false); setActiveLog(null); resetForms(); }, 2000); };
+  const resetForms = () => { setGlucoseVal(''); setTiming(null); setCustomMeal(''); setCustomCarbs(''); setCustomMedName(''); setCustomMedDose(''); setCustomActivity(''); setCustomDuration(''); };
 
-  if (activeLog === 'glucose') {
-    return (
-      <ScrollView style={[s.root, { backgroundColor: colors.background }]} contentContainerStyle={s.pad}>
-        <Pressable onPress={() => setActiveLog(null)}><Text style={{ color: colors.primary, fontSize: 14 }}>← Back</Text></Pressable>
-        <Text style={[s.t24, { color: colors.foreground, marginTop: 8 }]}>Log Glucose</Text>
-        <Text style={{ color: colors.mutedForeground }}>Enter your blood sugar reading</Text>
-        <Card><CardContent style={s.inputRow}>
-          <View style={[s.ico48, { backgroundColor: '#FEF2F2' }]}><Droplets size={24} color="#EF4444" /></View>
-          <View style={s.f1}><TextInput value={glucoseVal} onChangeText={setGlucoseVal} placeholder="Enter value" placeholderTextColor={colors.mutedForeground + '80'} keyboardType="numeric" style={[s.bigInput, { color: colors.foreground }]} /><Text style={{ color: colors.mutedForeground, fontSize: 13 }}>mg/dL</Text></View>
-        </CardContent></Card>
-        <Text style={[s.secLbl, { color: colors.mutedForeground }]}>Quick select</Text>
-        <View style={s.row3}>{glucoseSugg.map(sg => (<Pressable key={sg.value} onPress={() => setGlucoseVal(sg.value)} style={[s.sugCard, { borderColor: glucoseVal === sg.value ? colors.primary : colors.border, backgroundColor: glucoseVal === sg.value ? colors.primary + '15' : colors.card }]}><Text style={[s.t20b, { color: colors.foreground }]}>{sg.value}</Text><Text style={[s.t11, { color: colors.mutedForeground }]}>{sg.label}</Text></Pressable>))}</View>
-        <Text style={[s.secLbl, { color: colors.mutedForeground }]}>When was this?</Text>
-        <View style={s.chipRow}>{timings.map(t => (<Pressable key={t} onPress={() => setTiming(t)} style={[s.chip, { backgroundColor: timing === t ? colors.primary : colors.muted }]}><Clock size={14} color={timing === t ? '#FFF' : colors.mutedForeground} /><Text style={{ color: timing === t ? '#FFF' : colors.mutedForeground, fontSize: 13, fontWeight: '500' }}>{t}</Text></Pressable>))}</View>
-        <Button variant="default" size="lg" fullWidth disabled={!glucoseVal || !timing} onPress={() => doLog(15)} style={{ height: 56 }}>
-          <CheckCircle2 size={20} color="#FFF" /><Text style={{ color: '#FFF', fontSize: 17, fontWeight: '600' }}>Log Reading</Text>
-          <View style={[s.xpInBtn, { backgroundColor: 'rgba(255,255,255,0.2)' }]}><Zap size={12} color="#FFF" /><Text style={{ color: '#FFF', fontSize: 12 }}>+15</Text></View>
-        </Button>
-        <View style={{ height: 40 }} />
-      </ScrollView>
-    );
-  }
+  // Success screen
+  if (logged) return (
+    <View style={[s.center, { backgroundColor: colors.background }]}>
+      <View style={s.successIco}><CheckCircle2 size={40} color="#FFF" /></View>
+      <Text style={[s.t24, { color: colors.foreground, marginTop: 16 }]}>Logged!</Text>
+      <View style={[s.xpBig, { backgroundColor: colors.accent + '30' }]}><Zap size={20} color={colors.accent} /><Text style={[s.t18b, { color: colors.accent }]}>+{earnedXP} XP</Text></View>
+      <View style={s.streakRow}><Flame size={16} color={colors.accent} /><Text style={{ color: colors.mutedForeground, fontSize: 14 }}>{data.streak > 0 ? `${data.streak} day streak maintained!` : 'Streak started! Keep going!'}</Text></View>
+    </View>
+  );
 
-  if (activeLog === 'meal') {
-    return (
-      <ScrollView style={[s.root, { backgroundColor: colors.background }]} contentContainerStyle={s.pad}>
-        <Pressable onPress={() => setActiveLog(null)}><Text style={{ color: colors.primary, fontSize: 14 }}>← Back</Text></Pressable>
-        <Text style={[s.t24, { color: colors.foreground, marginTop: 8 }]}>Log Meal</Text>
-        <Text style={{ color: colors.mutedForeground }}>Track your carbs and nutrition</Text>
-        <Text style={[s.secLbl, { color: colors.mutedForeground }]}>Recent meals</Text>
-        {meals.filter(m => m.recent).map(m => (<Pressable key={m.name} onPress={() => doLog(10)}><Card><CardContent style={s.mealRow}><View style={s.mealLeft}><View style={[s.ico40, { backgroundColor: '#FFFBEB' }]}><Utensils size={20} color="#F59E0B" /></View><View><Text style={[s.t15m, { color: colors.foreground }]}>{m.name}</Text><Text style={{ color: colors.mutedForeground, fontSize: 13 }}>{m.carbs}g carbs</Text></View></View><ChevronRight size={20} color={colors.mutedForeground} /></CardContent></Card></Pressable>))}
-        <Text style={[s.secLbl, { color: colors.mutedForeground }]}>Suggestions</Text>
-        <View style={s.chipRow}>{meals.filter(m => !m.recent).map(m => (<Pressable key={m.name} onPress={() => doLog(10)} style={[s.chip, { backgroundColor: colors.muted }]}><Text style={{ color: colors.mutedForeground, fontSize: 13, fontWeight: '500' }}>{m.name} ({m.carbs}g)</Text></Pressable>))}</View>
-        <Button variant="outline" size="lg" fullWidth onPress={() => {}} style={{ height: 56 }}><Text style={{ color: colors.foreground, fontSize: 17, fontWeight: '600' }}>+ Add custom meal</Text></Button>
-        <View style={{ height: 40 }} />
-      </ScrollView>
-    );
-  }
+  // --- GLUCOSE ---
+  if (activeLog === 'glucose') return (
+    <ScrollView style={[s.root, { backgroundColor: colors.background }]} contentContainerStyle={s.pad}>
+      <Pressable onPress={() => setActiveLog(null)} style={s.backBtn}><ChevronLeft size={20} color={colors.foreground} /><Text style={[s.t16b, { color: colors.foreground }]}>Log Glucose</Text></Pressable>
+      <Text style={[s.label, { color: colors.mutedForeground }]}>Blood glucose (mg/dL)</Text>
+      <TextInput value={glucoseVal} onChangeText={setGlucoseVal} placeholder="Enter value" placeholderTextColor={colors.mutedForeground + '80'} keyboardType="numeric" style={[s.input, { backgroundColor: colors.card, color: colors.foreground, borderColor: colors.border }]} />
+      <Text style={[s.label, { color: colors.mutedForeground }]}>Quick select</Text>
+      <View style={s.chipRow}>{glucoseSugg.map(g => (
+        <Pressable key={g.value} onPress={() => setGlucoseVal(g.value)} style={[s.chip, { backgroundColor: glucoseVal === g.value ? colors.primary : colors.card, borderColor: colors.border }]}>
+          <Text style={{ color: glucoseVal === g.value ? '#FFF' : colors.foreground, fontWeight: '600', fontSize: 16 }}>{g.value}</Text>
+          <Text style={{ color: glucoseVal === g.value ? 'rgba(255,255,255,0.7)' : colors.mutedForeground, fontSize: 11 }}>{g.label}</Text>
+        </Pressable>
+      ))}</View>
+      <Text style={[s.label, { color: colors.mutedForeground }]}>Timing</Text>
+      <View style={s.timingRow}>{timings.map(t => (
+        <Pressable key={t} onPress={() => setTiming(t)} style={[s.timingChip, { backgroundColor: timing === t ? colors.primary : colors.muted }]}>
+          <Text style={{ color: timing === t ? '#FFF' : colors.mutedForeground, fontSize: 13, fontWeight: '500' }}>{t}</Text>
+        </Pressable>
+      ))}</View>
+      <Pressable disabled={!glucoseVal || !timing} onPress={() => { addGlucoseLog(parseInt(glucoseVal), timing!); showSuccess(15); }} style={[s.logBtn, { backgroundColor: colors.primary, opacity: (!glucoseVal || !timing) ? 0.4 : 1 }]}>
+        <Text style={s.logBtnT}>Log Reading (+15 XP)</Text>
+      </Pressable>
+    </ScrollView>
+  );
 
-  // Default: Quick log grid
+  // --- MEDICATION ---
+  if (activeLog === 'medication') return (
+    <ScrollView style={[s.root, { backgroundColor: colors.background }]} contentContainerStyle={s.pad}>
+      <Pressable onPress={() => setActiveLog(null)} style={s.backBtn}><ChevronLeft size={20} color={colors.foreground} /><Text style={[s.t16b, { color: colors.foreground }]}>Log Medication</Text></Pressable>
+      <Text style={[s.label, { color: colors.mutedForeground }]}>Quick select</Text>
+      {medOptions.map((m, i) => (
+        <Pressable key={i} onPress={() => { addMedLog(m.name, m.dose); showSuccess(10); }} style={[s.optionRow, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <View style={[s.optIcon, { backgroundColor: '#1A9E8C18' }]}><Pill size={18} color="#1A9E8C" /></View>
+          <View style={s.f1}><Text style={[s.t15m, { color: colors.foreground }]}>{m.name}</Text><Text style={{ color: colors.mutedForeground, fontSize: 13 }}>{m.dose}</Text></View>
+          <View style={[s.xpSmall, { backgroundColor: colors.accent + '18' }]}><Text style={{ color: colors.accent, fontSize: 11, fontWeight: '600' }}>+10 XP</Text></View>
+        </Pressable>
+      ))}
+      <Text style={[s.label, { color: colors.mutedForeground, marginTop: 16 }]}>Or add custom</Text>
+      <TextInput value={customMedName} onChangeText={setCustomMedName} placeholder="Medication name" placeholderTextColor={colors.mutedForeground + '80'} style={[s.input, { backgroundColor: colors.card, color: colors.foreground, borderColor: colors.border }]} />
+      <TextInput value={customMedDose} onChangeText={setCustomMedDose} placeholder="Dose (e.g. 500mg)" placeholderTextColor={colors.mutedForeground + '80'} style={[s.input, { backgroundColor: colors.card, color: colors.foreground, borderColor: colors.border }]} />
+      <Pressable disabled={!customMedName || !customMedDose} onPress={() => { addMedLog(customMedName, customMedDose); showSuccess(10); }} style={[s.logBtn, { backgroundColor: colors.primary, opacity: (!customMedName || !customMedDose) ? 0.4 : 1 }]}>
+        <Text style={s.logBtnT}>Log Medication (+10 XP)</Text>
+      </Pressable>
+    </ScrollView>
+  );
+
+  // --- MEAL ---
+  if (activeLog === 'meal') return (
+    <ScrollView style={[s.root, { backgroundColor: colors.background }]} contentContainerStyle={s.pad}>
+      <Pressable onPress={() => setActiveLog(null)} style={s.backBtn}><ChevronLeft size={20} color={colors.foreground} /><Text style={[s.t16b, { color: colors.foreground }]}>Log Meal</Text></Pressable>
+      <Text style={[s.label, { color: colors.mutedForeground }]}>Quick select</Text>
+      {mealOptions.map((m, i) => (
+        <Pressable key={i} onPress={() => { addMealLog(m.name, m.carbs); showSuccess(10); }} style={[s.optionRow, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <View style={[s.optIcon, { backgroundColor: '#F59E0B18' }]}><Utensils size={18} color="#F59E0B" /></View>
+          <View style={s.f1}><Text style={[s.t15m, { color: colors.foreground }]}>{m.name}</Text><Text style={{ color: colors.mutedForeground, fontSize: 13 }}>{m.carbs}g carbs</Text></View>
+          <View style={[s.xpSmall, { backgroundColor: colors.accent + '18' }]}><Text style={{ color: colors.accent, fontSize: 11, fontWeight: '600' }}>+10 XP</Text></View>
+        </Pressable>
+      ))}
+      <Text style={[s.label, { color: colors.mutedForeground, marginTop: 16 }]}>Or add custom</Text>
+      <TextInput value={customMeal} onChangeText={setCustomMeal} placeholder="Meal name" placeholderTextColor={colors.mutedForeground + '80'} style={[s.input, { backgroundColor: colors.card, color: colors.foreground, borderColor: colors.border }]} />
+      <TextInput value={customCarbs} onChangeText={setCustomCarbs} placeholder="Carbs (g)" placeholderTextColor={colors.mutedForeground + '80'} keyboardType="numeric" style={[s.input, { backgroundColor: colors.card, color: colors.foreground, borderColor: colors.border }]} />
+      <Pressable disabled={!customMeal} onPress={() => { addMealLog(customMeal, parseInt(customCarbs) || 0); showSuccess(10); }} style={[s.logBtn, { backgroundColor: colors.primary, opacity: !customMeal ? 0.4 : 1 }]}>
+        <Text style={s.logBtnT}>Log Meal (+10 XP)</Text>
+      </Pressable>
+    </ScrollView>
+  );
+
+  // --- ACTIVITY ---
+  if (activeLog === 'activity') return (
+    <ScrollView style={[s.root, { backgroundColor: colors.background }]} contentContainerStyle={s.pad}>
+      <Pressable onPress={() => setActiveLog(null)} style={s.backBtn}><ChevronLeft size={20} color={colors.foreground} /><Text style={[s.t16b, { color: colors.foreground }]}>Log Activity</Text></Pressable>
+      <Text style={[s.label, { color: colors.mutedForeground }]}>Quick select</Text>
+      {activityOptions.map((a, i) => (
+        <Pressable key={i} onPress={() => { addActivityLog(a.name, a.duration); showSuccess(20); }} style={[s.optionRow, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <View style={[s.optIcon, { backgroundColor: '#10B98118' }]}><Footprints size={18} color="#10B981" /></View>
+          <View style={s.f1}><Text style={[s.t15m, { color: colors.foreground }]}>{a.name}</Text><Text style={{ color: colors.mutedForeground, fontSize: 13 }}>{a.duration} min</Text></View>
+          <View style={[s.xpSmall, { backgroundColor: colors.accent + '18' }]}><Text style={{ color: colors.accent, fontSize: 11, fontWeight: '600' }}>+20 XP</Text></View>
+        </Pressable>
+      ))}
+      <Text style={[s.label, { color: colors.mutedForeground, marginTop: 16 }]}>Or add custom</Text>
+      <TextInput value={customActivity} onChangeText={setCustomActivity} placeholder="Activity name" placeholderTextColor={colors.mutedForeground + '80'} style={[s.input, { backgroundColor: colors.card, color: colors.foreground, borderColor: colors.border }]} />
+      <TextInput value={customDuration} onChangeText={setCustomDuration} placeholder="Duration (min)" placeholderTextColor={colors.mutedForeground + '80'} keyboardType="numeric" style={[s.input, { backgroundColor: colors.card, color: colors.foreground, borderColor: colors.border }]} />
+      <Pressable disabled={!customActivity} onPress={() => { addActivityLog(customActivity, parseInt(customDuration) || 0); showSuccess(20); }} style={[s.logBtn, { backgroundColor: colors.primary, opacity: !customActivity ? 0.4 : 1 }]}>
+        <Text style={s.logBtnT}>Log Activity (+20 XP)</Text>
+      </Pressable>
+    </ScrollView>
+  );
+
+  // --- MAIN GRID ---
+  const totalToday = todayLogs.glucose.length + todayLogs.meds.length + todayLogs.meals.length + todayLogs.activities.length;
   return (
     <ScrollView style={[s.root, { backgroundColor: colors.background }]} contentContainerStyle={s.pad} showsVerticalScrollIndicator={false}>
-      <View style={s.hdr}><Text style={[s.t24, { color: colors.foreground }]}>Quick Log</Text><Text style={{ color: colors.mutedForeground }}>What would you like to track?</Text></View>
-      <View style={s.grid}>{quickLogs.map(lg => { const I = lg.icon; const cardW = (Dimensions.get('window').width - 32 - 12) / 2; return (<Pressable key={lg.id} onPress={() => setActiveLog(lg.id)} style={({ pressed }) => [{ opacity: pressed ? 0.85 : 1, transform: [{ scale: pressed ? 0.97 : 1 }], width: cardW }]}><Card><CardContent style={s.gridContent}><View style={[s.ico56, { backgroundColor: isDark ? lg.color + '20' : lg.bg }]}><I size={28} color={lg.color} /></View><Text style={[s.t15b, { color: colors.foreground }]}>{lg.title}</Text><View style={s.xpSmall}><Zap size={12} color={colors.accent} /><Text style={{ color: colors.mutedForeground, fontSize: 12 }}>+{lg.xp} XP</Text></View></CardContent></Card></Pressable>); })}</View>
-      <Text style={[s.secLbl, { color: colors.mutedForeground }]}>Today's logs</Text>
-      <Card><CardContent style={{ padding: 0 }}>
-        {[{ t: 'Metformin taken', sub: '8:30 AM', xp: 10 }, { t: 'Glucose: 98 mg/dL', sub: '7:15 AM · Fasting', xp: 15 }].map((l, i) => (<View key={i} style={[s.logRow, i > 0 && { borderTopWidth: 1, borderTopColor: colors.border }]}><View style={s.logLeft}><View style={[s.ico32, { backgroundColor: '#ECFDF5' }]}><CheckCircle2 size={16} color="#059669" /></View><View><Text style={[s.t14m, { color: colors.foreground }]}>{l.t}</Text><Text style={{ color: colors.mutedForeground, fontSize: 12 }}>{l.sub}</Text></View></View><Text style={{ color: '#059669', fontSize: 12 }}>+{l.xp} XP</Text></View>))}
-      </CardContent></Card>
+      <View style={s.hdr}><Text style={[s.t24, { color: colors.foreground }]}>Quick Log</Text><Text style={{ color: colors.mutedForeground, marginTop: 2 }}>Track your daily health actions</Text></View>
+      <View style={s.grid}>{quickLogs.map(ql => { const I = ql.icon; return (
+        <Pressable key={ql.id} onPress={() => setActiveLog(ql.id)} style={[s.gridCard, { backgroundColor: isDark ? colors.card : ql.bg }, Shadow.sm]}>
+          <View style={[s.gridIcon, { backgroundColor: ql.color + '20' }]}><I size={24} color={ql.color} /></View>
+          <Text style={[s.gridTitle, { color: colors.foreground }]}>{ql.title}</Text>
+          <View style={[s.xpSmall, { backgroundColor: ql.color + '18' }]}><Zap size={10} color={ql.color} /><Text style={{ color: ql.color, fontSize: 11, fontWeight: '600' }}>+{ql.xp} XP</Text></View>
+        </Pressable>
+      ); })}</View>
+
+      {/* Today's Logs */}
+      <View style={s.secH}><Text style={[s.secT, { color: colors.foreground }]}>Today's Logs</Text><Text style={{ color: colors.mutedForeground, fontSize: 13 }}>{totalToday} entries</Text></View>
+      {totalToday === 0 && <Card><CardContent style={{ padding: 24, alignItems: 'center' }}><Text style={{ color: colors.mutedForeground, fontSize: 14 }}>No logs yet today. Tap above to start!</Text></CardContent></Card>}
+      {todayLogs.glucose.map(l => (
+        <Card key={l.id}><CardContent style={s.logRow}><View style={[s.logDot, { backgroundColor: '#EF4444' }]} /><View style={s.f1}><Text style={[s.t14m, { color: colors.foreground }]}>{l.value} mg/dL</Text><Text style={{ color: colors.mutedForeground, fontSize: 12 }}>{l.timing} · {new Date(l.ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</Text></View><Droplets size={16} color="#EF4444" /></CardContent></Card>
+      ))}
+      {todayLogs.meds.map(l => (
+        <Card key={l.id}><CardContent style={s.logRow}><View style={[s.logDot, { backgroundColor: '#1A9E8C' }]} /><View style={s.f1}><Text style={[s.t14m, { color: colors.foreground }]}>{l.name}</Text><Text style={{ color: colors.mutedForeground, fontSize: 12 }}>{l.dose} · {new Date(l.ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</Text></View><Pill size={16} color="#1A9E8C" /></CardContent></Card>
+      ))}
+      {todayLogs.meals.map(l => (
+        <Card key={l.id}><CardContent style={s.logRow}><View style={[s.logDot, { backgroundColor: '#F59E0B' }]} /><View style={s.f1}><Text style={[s.t14m, { color: colors.foreground }]}>{l.name}</Text><Text style={{ color: colors.mutedForeground, fontSize: 12 }}>{l.carbs}g carbs · {new Date(l.ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</Text></View><Utensils size={16} color="#F59E0B" /></CardContent></Card>
+      ))}
+      {todayLogs.activities.map(l => (
+        <Card key={l.id}><CardContent style={s.logRow}><View style={[s.logDot, { backgroundColor: '#10B981' }]} /><View style={s.f1}><Text style={[s.t14m, { color: colors.foreground }]}>{l.name}</Text><Text style={{ color: colors.mutedForeground, fontSize: 12 }}>{l.duration} min · {new Date(l.ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</Text></View><Footprints size={16} color="#10B981" /></CardContent></Card>
+      ))}
       <View style={{ height: 100 }} />
     </ScrollView>
   );
 }
 
+const { width } = Dimensions.get('window');
 const s = StyleSheet.create({
-  root: { flex: 1 }, pad: { padding: 16, gap: 20 }, hdr: { paddingTop: 8 }, f1: { flex: 1 },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 16 },
-  t24: { fontSize: 24, fontWeight: '700' }, t22: { fontSize: 22, fontWeight: '700' },
-  t20b: { fontSize: 20, fontWeight: '700' }, t18b: { fontSize: 18, fontWeight: '600' },
-  t15m: { fontSize: 15, fontWeight: '500' }, t15b: { fontSize: 15, fontWeight: '600' },
-  t14m: { fontSize: 14, fontWeight: '500' }, t11: { fontSize: 11 },
-  secLbl: { fontSize: 13, fontWeight: '500' },
-  successIco: { width: 80, height: 80, borderRadius: 40, backgroundColor: '#10B981', alignItems: 'center', justifyContent: 'center' },
-  xpBig: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 999, marginTop: 16 },
-  streakRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12 },
-  inputRow: { flexDirection: 'row', alignItems: 'center', gap: 16, padding: 16 },
-  bigInput: { fontSize: 30, fontWeight: '700' },
-  row3: { flexDirection: 'row', gap: 8 },
-  sugCard: { flex: 1, borderWidth: 2, borderRadius: Radius.lg, padding: 12, alignItems: 'center' },
-  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 999 },
-  xpInBtn: { flexDirection: 'row', alignItems: 'center', gap: 2, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 },
+  root: { flex: 1 }, pad: { padding: 16, gap: 14 }, center: { flex: 1, alignItems: 'center', justifyContent: 'center' }, f1: { flex: 1 },
+  hdr: { paddingTop: 8 }, t24: { fontSize: 24, fontWeight: '700' }, t18b: { fontSize: 18, fontWeight: '700' },
+  t16b: { fontSize: 16, fontWeight: '600' }, t15m: { fontSize: 15, fontWeight: '500' }, t14m: { fontSize: 14, fontWeight: '500' },
+  backBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 8 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  gridCard: { width: '100%' },
-  gridContent: { alignItems: 'center', padding: 24 },
-  ico56: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
-  ico48: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
-  ico40: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-  ico32: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  xpSmall: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 8 },
-  mealRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 16 },
-  mealLeft: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  logRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 16 },
-  logLeft: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  gridCard: { width: (width - 44) / 2, padding: 20, borderRadius: Radius.xl, alignItems: 'center', gap: 10 },
+  gridIcon: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
+  gridTitle: { fontSize: 15, fontWeight: '600' },
+  successIco: { width: 72, height: 72, borderRadius: 36, backgroundColor: '#10B981', alignItems: 'center', justifyContent: 'center' },
+  xpBig: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 20, paddingVertical: 10, borderRadius: 999, marginTop: 16 },
+  xpSmall: { flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 },
+  streakRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 12 },
+  label: { fontSize: 13, fontWeight: '500', marginBottom: 8, marginTop: 4 },
+  input: { height: 52, borderRadius: Radius.lg, borderWidth: 1, paddingHorizontal: 16, fontSize: 18, marginBottom: 8 },
+  chipRow: { flexDirection: 'row', gap: 10, marginBottom: 8 },
+  chip: { flex: 1, padding: 14, borderRadius: Radius.lg, borderWidth: 1, alignItems: 'center', gap: 2 },
+  timingRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 16 },
+  timingChip: { paddingHorizontal: 14, paddingVertical: 10, borderRadius: 999 },
+  logBtn: { height: 52, borderRadius: Radius.lg, alignItems: 'center', justifyContent: 'center', marginTop: 8 },
+  logBtnT: { color: '#FFF', fontSize: 16, fontWeight: '600' },
+  optionRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: Radius.lg, borderWidth: 1, marginBottom: 8 },
+  optIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  secH: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 8 },
+  secT: { fontSize: 18, fontWeight: '600' },
+  logRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 },
+  logDot: { width: 8, height: 8, borderRadius: 4 },
 });

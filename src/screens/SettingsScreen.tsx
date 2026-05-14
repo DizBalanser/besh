@@ -1,18 +1,42 @@
-import React from 'react';
-import { View, Text, ScrollView, Pressable, StyleSheet, Switch, Alert } from 'react-native';
-import { User, Bell, Moon, Sun, Monitor, Ruler, Info, ChevronRight, Heart, Shield, LogOut, Gift, Users, Globe } from 'lucide-react-native';
+import React, { useState } from 'react';
+import { View, Text, ScrollView, Pressable, StyleSheet, Switch, Alert, TextInput, Modal } from 'react-native';
+import { User, Bell, Moon, Sun, Monitor, Ruler, Info, ChevronRight, Heart, Shield, LogOut, Gift, Users, Globe, Key, RotateCcw } from 'lucide-react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useTheme } from '../contexts/ThemeContext';
 import { useUser } from '../contexts/UserContext';
+import { useData } from '../contexts/DataContext';
 import { AVATARS } from '../constants/avatars';
 import { getLevelForXP } from '../constants/levels';
 import { Card, CardContent } from '../components/ui/Card';
 import { Radius } from '../constants/theme';
 
-export default function SettingsScreen() {
+export default function SettingsScreen({ navigation }: any) {
   const { colors, mode, setMode, isDark } = useTheme();
   const { user } = useUser();
+  const { data, setGeminiKey } = useData();
   const avatar = AVATARS.find(a => a.id === user.avatarId) || AVATARS[0];
-  const level = getLevelForXP(user.xp);
+  const level = getLevelForXP(data.totalXP);
+  const [showApiModal, setShowApiModal] = useState(false);
+  const [apiKeyInput, setApiKeyInput] = useState(data.geminiKey);
+
+  const handleSignOut = () => Alert.alert('Sign Out', 'This will clear all your data and restart onboarding. Are you sure?', [
+    { text: 'Cancel', style: 'cancel' },
+    { text: 'Sign Out', style: 'destructive', onPress: async () => {
+      await AsyncStorage.clear();
+      // Force reload by navigating (simple approach)
+      Alert.alert('Done', 'Please restart the app to complete sign out.');
+    }},
+  ]);
+
+  const handleResetDemo = () => Alert.alert('Reset Demo', 'Clear all logs and start fresh? XP and streak will reset.', [
+    { text: 'Cancel', style: 'cancel' },
+    { text: 'Reset', style: 'destructive', onPress: async () => {
+      await AsyncStorage.removeItem('@besh_data');
+      Alert.alert('Done', 'Please restart the app to reset.');
+    }},
+  ]);
+
+  const saveApiKey = () => { setGeminiKey(apiKeyInput); setShowApiModal(false); Alert.alert('Saved!', 'Gemini AI key updated. Your coach is now connected!'); };
 
   const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
     <View style={s.section}><Text style={[s.secTitle, { color: colors.mutedForeground }]}>{title}</Text><Card>{children}</Card></View>
@@ -27,6 +51,21 @@ export default function SettingsScreen() {
 
   return (
     <ScrollView style={[s.root, { backgroundColor: colors.background }]} contentContainerStyle={s.pad} showsVerticalScrollIndicator={false}>
+      {/* API Key Modal */}
+      <Modal visible={showApiModal} transparent animationType="fade">
+        <Pressable style={s.modalBg} onPress={() => setShowApiModal(false)}>
+          <View style={[s.modal, { backgroundColor: colors.card }]}>
+            <Text style={[s.t18b, { color: colors.foreground }]}>Gemini API Key</Text>
+            <Text style={{ color: colors.mutedForeground, fontSize: 13, marginTop: 4 }}>Get a free key from aistudio.google.com</Text>
+            <TextInput value={apiKeyInput} onChangeText={setApiKeyInput} placeholder="Paste your API key" placeholderTextColor={colors.mutedForeground + '80'} style={[s.apiInput, { backgroundColor: colors.background, color: colors.foreground, borderColor: colors.border }]} autoCapitalize="none" />
+            <View style={s.modalBtns}>
+              <Pressable onPress={() => setShowApiModal(false)} style={[s.modalBtn, { backgroundColor: colors.muted }]}><Text style={{ color: colors.foreground, fontWeight: '600' }}>Cancel</Text></Pressable>
+              <Pressable onPress={saveApiKey} style={[s.modalBtn, { backgroundColor: colors.primary }]}><Text style={{ color: '#FFF', fontWeight: '600' }}>Save</Text></Pressable>
+            </View>
+          </View>
+        </Pressable>
+      </Modal>
+
       <View style={s.hdr}><Text style={[s.t24, { color: colors.foreground }]}>Settings</Text></View>
 
       {/* Profile card */}
@@ -36,14 +75,14 @@ export default function SettingsScreen() {
           <View style={s.f1}>
             <Text style={[s.t18b, { color: colors.foreground }]}>{user.name}</Text>
             <View style={s.lvlRow}><Text style={{ color: colors.mutedForeground, fontSize: 13 }}>{level.emoji} Level {level.level} — {level.title}</Text></View>
-            <Text style={{ color: colors.primary, fontSize: 13, fontWeight: '600' }}>{user.xp.toLocaleString()} XP</Text>
+            <Text style={{ color: colors.primary, fontSize: 13, fontWeight: '600' }}>{data.totalXP.toLocaleString()} XP</Text>
           </View>
           <ChevronRight size={20} color={colors.mutedForeground} />
         </CardContent>
       </Card>
 
-      <Section title="COMPANION">
-        <Row icon={User} label={`Companion: ${avatar.name}`} />
+      <Section title="AI COACH">
+        <Row icon={Key} iconColor="#5B3DC8" label="Gemini API Key" onPress={() => setShowApiModal(true)} right={<Text style={{ color: data.geminiKey ? '#10B981' : colors.mutedForeground, fontSize: 13 }}>{data.geminiKey ? '● Connected' : '○ Not set'}</Text>} />
         <Row icon={Globe} label="Language & Region" last />
       </Section>
 
@@ -59,17 +98,17 @@ export default function SettingsScreen() {
       </Section>
 
       <Section title="SOCIAL">
-        <Row icon={Users} iconColor="#5B3DC8" label="My Squad" />
-        <Row icon={Heart} iconColor="#EF4444" label="Family Mode" />
-        <Row icon={Gift} iconColor="#E8842E" label="Rewards Store" last />
+        <Row icon={Users} iconColor="#5B3DC8" label="My Squad" onPress={() => navigation.navigate('Community')} />
+        <Row icon={Gift} iconColor="#E8842E" label="Rewards Store" onPress={() => navigation.navigate('Rewards')} last />
       </Section>
 
-      <Section title="ABOUT">
+      <Section title="DATA">
+        <Row icon={RotateCcw} iconColor="#F59E0B" label="Reset Demo Data" onPress={handleResetDemo} />
         <Row icon={Shield} iconColor="#64748B" label="Privacy Policy" />
         <Row icon={Info} iconColor="#6366F1" label="App Version" right={<Text style={{ color: colors.mutedForeground, fontSize: 13 }}>1.0.0</Text>} last />
       </Section>
 
-      <Pressable onPress={() => Alert.alert('Sign Out', 'Are you sure?')} style={[s.logoutBtn, { borderColor: colors.destructive }]}>
+      <Pressable onPress={handleSignOut} style={[s.logoutBtn, { borderColor: colors.destructive }]}>
         <LogOut size={18} color={colors.destructive} /><Text style={[s.logoutT, { color: colors.destructive }]}>Sign Out</Text>
       </Pressable>
       <View style={{ height: 100 }} />
@@ -91,4 +130,9 @@ const s = StyleSheet.create({
   lvlRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 },
   logoutBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 14, borderRadius: Radius.lg, borderWidth: 1 },
   logoutT: { fontSize: 15, fontWeight: '600' },
+  modalBg: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', padding: 24 },
+  modal: { borderRadius: Radius.xl, padding: 24 },
+  apiInput: { height: 48, borderRadius: Radius.lg, borderWidth: 1, paddingHorizontal: 14, fontSize: 14, marginTop: 16 },
+  modalBtns: { flexDirection: 'row', gap: 12, marginTop: 16 },
+  modalBtn: { flex: 1, height: 44, borderRadius: Radius.md, alignItems: 'center', justifyContent: 'center' },
 });

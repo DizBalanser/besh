@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { View, Text, ScrollView, Pressable, StyleSheet } from 'react-native';
+import { View, Text, ScrollView, Pressable, StyleSheet, Share, Alert } from 'react-native';
 import { Heart, MessageCircle, Trophy, Flame, Users, Zap, Medal, Crown, Star, UserPlus, Share2 } from 'lucide-react-native';
 import { useTheme } from '../contexts/ThemeContext';
 import { useUser } from '../contexts/UserContext';
+import { useData } from '../contexts/DataContext';
 import { Card, CardContent, CardHeader } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Avatar } from '../components/ui/Avatar';
@@ -34,9 +35,13 @@ const challenge = { title: 'Log 5 days in a row', progress: 3, total: 5, reward:
 export default function SocialScreen() {
   const { colors } = useTheme();
   const { user } = useUser();
+  const { data, toggleLike: toggleLikeData, isLiked, getWeeklyAdherence } = useData();
   const [feed, setFeed] = useState(feedData);
   const [tab, setTab] = useState(0);
-  const toggleLike = (id: string) => setFeed(p => p.map(i => i.id === id ? { ...i, liked: !i.liked, likes: i.liked ? i.likes - 1 : i.likes + 1 } : i));
+  const adherence = getWeeklyAdherence();
+  const doShare = (msg: string) => Share.share({ message: msg });
+  const doCheer = (name: string) => Alert.alert('👏', `You cheered ${name}!`);
+  const handleLike = (id: string) => { toggleLikeData(id); setFeed(p => p.map(i => i.id === id ? { ...i, liked: !isLiked(id), likes: isLiked(id) ? i.likes - 1 : i.likes + 1 } : i)); };
 
   return (
     <ScrollView style={[s.root, { backgroundColor: colors.background }]} contentContainerStyle={s.pad} showsVerticalScrollIndicator={false}>
@@ -54,10 +59,10 @@ export default function SocialScreen() {
               <Avatar initials={m.ini} size={36} highlight={m.me} />
               <View style={s.f1}><Text style={[s.t14m, { color: m.me ? colors.primary : colors.foreground }]}>{m.me ? `${user.name} (You)` : m.name}</Text></View>
               <View style={[s.statusBadge, { backgroundColor: m.status === 'on-track' ? '#ECFDF5' : '#FEF2F2' }]}><Text style={{ color: m.status === 'on-track' ? '#059669' : '#DC2626', fontSize: 11, fontWeight: '600' }}>{m.tasksToday}/{m.totalTasks}</Text></View>
-              <Pressable style={[s.cheerBtn, { backgroundColor: colors.primary + '15' }]}><Text style={{ fontSize: 14 }}>👏</Text></Pressable>
+              <Pressable onPress={() => doCheer(m.me ? user.name : m.name)} style={[s.cheerBtn, { backgroundColor: colors.primary + '15' }]}><Text style={{ fontSize: 14 }}>👏</Text></Pressable>
             </View>
           ))}
-          <Button variant="outline" fullWidth onPress={() => {}} style={{ marginTop: 8 }}><UserPlus size={16} color={colors.foreground} /><Text style={{ color: colors.foreground, fontSize: 14, fontWeight: '500' }}>Invite to Squad</Text></Button>
+          <Button variant="outline" fullWidth onPress={() => doShare('Join my health squad on Besh! Download: https://besh.health')} style={{ marginTop: 8 }}><UserPlus size={16} color={colors.foreground} /><Text style={{ color: colors.foreground, fontSize: 14, fontWeight: '500' }}>Invite to Squad</Text></Button>
         </CardContent>
       </Card>
 
@@ -84,7 +89,7 @@ export default function SocialScreen() {
               <View style={s.feedNameRow}><Text style={[s.t14b, { color: colors.foreground }]}>{item.name}</Text><Text style={[s.t13, { color: colors.mutedForeground }]}>{item.action}</Text></View>
               <Text style={[s.t13, { color: colors.mutedForeground, marginTop: 4 }]}>{item.detail}</Text>
               <View style={s.feedActs}>
-                <Pressable onPress={() => toggleLike(item.id)} style={s.feedAct}><Heart size={16} color={item.liked ? '#EF4444' : colors.mutedForeground} fill={item.liked ? '#EF4444' : 'none'} /><Text style={{ color: item.liked ? '#EF4444' : colors.mutedForeground, fontSize: 13 }}>{item.likes}</Text></Pressable>
+                <Pressable onPress={() => handleLike(item.id)} style={s.feedAct}><Heart size={16} color={isLiked(item.id) ? '#EF4444' : colors.mutedForeground} fill={isLiked(item.id) ? '#EF4444' : 'none'} /><Text style={{ color: isLiked(item.id) ? '#EF4444' : colors.mutedForeground, fontSize: 13 }}>{item.likes}</Text></Pressable>
                 <View style={s.feedAct}><MessageCircle size={16} color={colors.mutedForeground} /><Text style={{ color: colors.mutedForeground, fontSize: 13 }}>{item.comments}</Text></View>
                 <Text style={{ marginLeft: 'auto' as any, color: colors.mutedForeground, fontSize: 12 }}>{item.time}</Text>
               </View>
@@ -98,8 +103,8 @@ export default function SocialScreen() {
               {u.rank === 1 ? <Crown size={16} color="#D97706" /> : u.rank === 2 ? <Medal size={16} color="#64748B" /> : u.rank === 3 ? <Star size={16} color="#EA580C" /> : <Text style={{ color: colors.mutedForeground, fontSize: 13 }}>{u.rank}</Text>}
             </View>
             <Avatar initials={u.ini} size={40} highlight={u.me} />
-            <View style={s.f1}><Text style={[s.t15m, { color: u.me ? colors.primary : colors.foreground }]}>{u.me ? `${user.name} (You)` : u.name}</Text><View style={s.lbStreak}><Flame size={12} color={colors.accent} /><Text style={{ color: colors.mutedForeground, fontSize: 12 }}>{u.streak} day streak</Text></View></View>
-            <View style={[s.xpBadge, { backgroundColor: colors.primary + '15' }]}><Zap size={12} color={colors.primary} /><Text style={{ color: colors.primary, fontSize: 13, fontWeight: '600' }}>{u.xp.toLocaleString()}</Text></View>
+            <View style={s.f1}><Text style={[s.t15m, { color: u.me ? colors.primary : colors.foreground }]}>{u.me ? `${user.name} (You)` : u.name}</Text><View style={s.lbStreak}><Flame size={12} color={colors.accent} /><Text style={{ color: colors.mutedForeground, fontSize: 12 }}>{u.me ? data.streak : u.streak} day streak</Text></View></View>
+            <View style={[s.xpBadge, { backgroundColor: colors.primary + '15' }]}><Zap size={12} color={colors.primary} /><Text style={{ color: colors.primary, fontSize: 13, fontWeight: '600' }}>{(u.me ? data.totalXP : u.xp).toLocaleString()}</Text></View>
           </View>
         ))}</CardContent></Card>
       )}
@@ -108,10 +113,10 @@ export default function SocialScreen() {
       <Card><CardContent style={s.familyRow}>
         <View style={[s.famIcon, { backgroundColor: '#EF4444' + '15' }]}><Heart size={20} color="#EF4444" /></View>
         <View style={s.f1}><Text style={[s.t15b, { color: colors.foreground }]}>Family Mode</Text><Text style={{ color: colors.mutedForeground, fontSize: 13, marginTop: 2 }}>Share weekly summaries with family — they see your progress, not raw data</Text></View>
-        <Pressable style={[s.shareBtn, { backgroundColor: colors.primary }]}><Share2 size={16} color="#FFF" /></Pressable>
+        <Pressable onPress={() => doShare(`${user.name}'s Besh health update this week: ${adherence}% adherence, ${data.streak}-day streak! 💪`)} style={[s.shareBtn, { backgroundColor: colors.primary }]}><Share2 size={16} color="#FFF" /></Pressable>
       </CardContent></Card>
 
-      <Button variant="outline" fullWidth onPress={() => {}} style={{ height: 48 }}><Users size={16} color={colors.foreground} /><Text style={{ color: colors.foreground, fontSize: 15, fontWeight: '500' }}>Invite friends to join Besh</Text></Button>
+      <Button variant="outline" fullWidth onPress={() => doShare('Check out Besh — a gamified diabetes care app! Download: https://besh.health')} style={{ height: 48 }}><Users size={16} color={colors.foreground} /><Text style={{ color: colors.foreground, fontSize: 15, fontWeight: '500' }}>Invite friends to join Besh</Text></Button>
       <View style={{ height: 100 }} />
     </ScrollView>
   );

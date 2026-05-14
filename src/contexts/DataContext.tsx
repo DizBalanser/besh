@@ -48,7 +48,7 @@ const defaultData: AppData = {
   lastLogDate: '',
   likedPosts: [],
   redeemedRewards: [],
-  geminiKey: '',
+  geminiKey: 'AIzaSyAB3I_gFEcP4bccgBZeCDvos9303-GdeUQ',
 };
 
 interface DataContextType {
